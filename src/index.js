@@ -293,6 +293,10 @@ setInterval(() => {
     }
 }, 30 * 1000);
 
+client.on('debug', info => console.log('[debug]', info));
+client.rest.on('rateLimited', info => console.warn('[rate limit]', info));
+console.log('Intentando login... token presente:', !!process.env.DISCORD_TOKEN);
+
 client.login(process.env.DISCORD_TOKEN).catch(err => {
     console.error('Error al iniciar sesión:', err);
     process.exit(1);
