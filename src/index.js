@@ -248,8 +248,52 @@ app.listen(PORT, () => {
     console.log(`API funcionando en el puerto ${PORT}`);
 });
 
-client.once('clientReady', () => {
-    console.log(`Bot conectado como ${client.user.tag}`);
+// Health check: falla si el bot no está conectado a Discord
+app.get('/health', (req, res) => {
+    if (client.isReady()) return res.status(200).send('ok');
+    return res.status(503).send('bot no conectado');
 });
 
-client.login(process.env.DISCORD_TOKEN);
+// Listo (funciona en versiones viejas y nuevas de discord.js)
+let yaLogueado = false;
+function alEstarListo() {
+    if (yaLogueado) return;
+    yaLogueado = true;
+    console.log(`Bot conectado como ${client.user.tag}`);
+}
+client.once('clientReady', alEstarListo);
+client.once('ready', alEstarListo);
+
+// Diagnóstico de conexión
+client.on('shardDisconnect', (event, id) =>
+    console.log(`[Discord] Shard ${id} desconectado (código ${event.code})`));
+client.on('shardReconnecting', id =>
+    console.log(`[Discord] Shard ${id} reconectando...`));
+client.on('shardResume', (id, eventos) =>
+    console.log(`[Discord] Shard ${id} reanudado (${eventos} eventos)`));
+client.on('shardError', (err, id) =>
+    console.error(`[Discord] Error en shard ${id}:`, err));
+client.on('error', err => console.error('[Discord] Error:', err));
+client.on('warn', msg => console.warn('[Discord] Aviso:', msg));
+
+process.on('unhandledRejection', err =>
+    console.error('Promesa no controlada:', err));
+
+// Watchdog: si el bot lleva más de 5 minutos sin conexión, reinicia el proceso
+let sinConexionDesde = null;
+setInterval(() => {
+    if (client.isReady()) {
+        sinConexionDesde = null;
+        return;
+    }
+    sinConexionDesde = sinConexionDesde || Date.now();
+    if (Date.now() - sinConexionDesde > 5 * 60 * 1000) {
+        console.error('Bot sin conexión por más de 5 minutos, reiniciando...');
+        process.exit(1);
+    }
+}, 30 * 1000);
+
+client.login(process.env.DISCORD_TOKEN).catch(err => {
+    console.error('Error al iniciar sesión:', err);
+    process.exit(1);
+});
