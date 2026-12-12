@@ -297,6 +297,22 @@ client.on('debug', info => console.log('[debug]', info));
 client.rest.on('rateLimited', info => console.warn('[rate limit]', info));
 console.log('Intentando login... token presente:', !!process.env.DISCORD_TOKEN);
 
+require('dns').setDefaultResultOrder('ipv4first');
+
+(async () => {
+    const inicio = Date.now();
+    try {
+        const r = await fetch('https://discord.com/api/v10/gateway', {
+            signal: AbortSignal.timeout(15000)
+        });
+        const texto = await r.text();
+        console.log(`[test] status ${r.status} en ${Date.now() - inicio}ms`);
+        console.log('[test] respuesta:', texto.slice(0, 200));
+    } catch (e) {
+        console.error(`[test] falló tras ${Date.now() - inicio}ms:`, e.name, e.message);
+    }
+})();
+
 client.login(process.env.DISCORD_TOKEN).catch(err => {
     console.error('Error al iniciar sesión:', err);
     process.exit(1);
